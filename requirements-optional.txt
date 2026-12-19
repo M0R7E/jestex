@@ -1,0 +1,11 @@
+# Опциональные библиотеки для extras/ и углублённых тем.
+# Основные скрипты 00-13 от них НЕ зависят.
+torch
+transformers
+lightgbm
+xgboost
+catboost
+shap
+statsmodels
+pymorphy3
+optuna
