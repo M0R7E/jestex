@@ -32,6 +32,9 @@ SCRIPTS = [
     "11_ensembles_and_tuning.py",
     "12_interpretation_and_deployment.py",
     "13_neural_networks.py",
+    "14_grouped_data.py",
+    "15_dependencies_and_multiclass.py",
+    "16_export_and_presentation.py",
 ]
 
 

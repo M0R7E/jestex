@@ -3,9 +3,11 @@
 
 Цель EDA - ПОНЯТЬ данные до моделирования:
   1. Размер, типы признаков, качество данных (пропуски, дубликаты, выбросы).
-  2. Распределение целевой переменной и дисбаланс классов.
-  3. Связи признаков с целью и между собой (корреляции, групповые статистики).
-  4. Какие признаки требуют преобразований и какие модели уместны.
+  2. Практическое удаление дубликатов и строк с null (с обоснованием, когда это можно).
+  3. Анализ доли пропусков по колонкам и связи пропуска с целевой переменной.
+  4. Распределение целевой переменной и дисбаланс классов.
+  5. Связи признаков с целью и между собой (корреляции, групповые статистики).
+  6. Какие признаки требуют преобразований и какие модели уместны.
 
 Типичные вопросы задания:
   - "Проведите исследовательский анализ данных"
@@ -40,25 +42,110 @@ def main() -> None:
     print(df.nunique().sort_values().to_string())
 
     # =====================================================================
-    # 2. КАЧЕСТВО ДАННЫХ: ПРОПУСКИ И ДУБЛИКАТЫ
+    # 2. КАЧЕСТВО ДАННЫХ: ДУБЛИКАТЫ, ПРОПУСКИ, КОНСТАНТЫ
     # =====================================================================
-    section("2. Пропуски, дубликаты, константы")
+    section("2. Качество данных: дубликаты, пропуски, константы")
+
+    # --- 2.1. Дубликаты: находим и удаляем ДО split ----------------------
+    n_dup = int(df.duplicated().sum())
+    print(f"Полных дубликатов: {n_dup} ({n_dup / len(df) * 100:.2f}%)")
+    if n_dup > 0:
+        print("Примеры дублирующихся строк:")
+        print(df[df.duplicated(keep=False)].sort_values(list(df.columns)).head(4).to_string())
+    print("\nУдаляем полные дубликаты ДО train/test split: иначе один и тот же")
+    print("объект попадёт и в train, и в test -> утечка данных и завышенные метрики.")
+    rows_before = len(df)
+    df = df.drop_duplicates().reset_index(drop=True)
+    print(f"df.drop_duplicates(): {rows_before} -> {len(df)} строк (удалено {rows_before - len(df)})")
+    print(f"Проверка после очистки: df.duplicated().sum() = {df.duplicated().sum()}")
+
+    dup_by_id = int(df.duplicated(subset=["customer_id"], keep=False).sum())
+    print(f"\nСтрок с повторяющимся customer_id (бизнес-ключ): {dup_by_id}")
+    print("Полные копии строк удаляем, а разные записи одного клиента за разные")
+    print("даты/сессии - НЕТ: это разные наблюдения. Для них нужен групповой или")
+    print("временной split, а не drop_duplicates (см. 14_grouped_data.py).")
+    print("Проверить частичные дубликаты: df.duplicated(subset=['customer_id'], keep=False).")
+
+    # --- 2.2. Пропуски: сколько и где ------------------------------------
     missing = pd.DataFrame(
         {
             "пропусков": df.isna().sum(),
             "доля_%": (df.isna().mean() * 100).round(2),
         }
     )
-    print("Пропуски:")
+    print("\nПропуски по колонкам (после удаления дубликатов):")
     print(missing[missing["пропусков"] > 0].to_string())
+    missing_cols = missing[missing["пропусков"] > 0].index.tolist()
 
-    n_dup = df.duplicated().sum()
-    print(f"\nПолных дубликатов: {n_dup} ({n_dup / len(df) * 100:.2f}%)")
-    print("Дубликаты удаляем ДО train/test split, иначе один и тот же клиент")
-    print("может оказаться и в train, и в test -> утечка данных и завышенные метрики.")
+    rows_any_na = int(df.isna().any(axis=1).sum())
+    print(f"\nСтрок хотя бы с одним пропуском: {rows_any_na} ({rows_any_na / len(df) * 100:.2f}%)")
+    rows_all_na = int(df.isna().all(axis=1).sum())
+    print(f"Полностью пустых строк: {rows_all_na}")
+
+    # Столбчатая диаграмма доли пропусков по колонкам
+    miss_share = (df.isna().mean() * 100).sort_values(ascending=False)
+    miss_share = miss_share[miss_share > 0]
+    if len(miss_share):
+        fig, ax = plt.subplots(figsize=(8, 4.2))
+        ax.barh(miss_share.index[::-1], miss_share.values[::-1], color="#f58518", alpha=0.9)
+        ax.set_xlabel("Доля пропусков, %")
+        ax.set_title("Пропуски по колонкам (churn)")
+        for i, value in enumerate(miss_share.values[::-1]):
+            ax.text(value + 0.05, i, f"{value:.2f}%", va="center", fontsize=9)
+        savefig(fig, "eda_missing_values.png")
+
+    # --- 2.3. Удаление строк с null: показываем последствия на копии ----
+    print("\nУдаление строк с пропусками (демонстрация на копиях DataFrame):")
+    df_dropna_all = df.dropna()
+    lost = len(df) - len(df_dropna_all)
+    print(f"  df.dropna(): {len(df)} -> {len(df_dropna_all)} строк "
+          f"(потеря {lost}, {lost / len(df) * 100:.2f}%)")
+    print(f"    доля churn=1 до: {df['churn'].mean() * 100:.2f}%, "
+          f"после dropna(): {df_dropna_all['churn'].mean() * 100:.2f}%")
+    for col in missing_cols:
+        n_na = int(df[col].isna().sum())
+        print(f"  df.dropna(subset=['{col}']): удалит {n_na} строк ({n_na / len(df) * 100:.2f}%)")
+    threshold = len(df.columns) - 1
+    df_thresh = df.dropna(thresh=threshold)
+    print(f"  df.dropna(thresh={threshold}): оставить строки, где не больше 1 пропуска -> "
+          f"{len(df_thresh)} строк (удалено {len(df) - len(df_thresh)})")
+    print(f"  Пропусков в целевой переменной churn: {int(df['churn'].isna().sum())} "
+          f"-> строки с пустой целью удаляем ВСЕГДА (df.dropna(subset=['churn'])).")
+
+    print("\nКогда удалять строки с null:")
+    print("  + цель пропущена -> удалить строку (или восстановить цель из источника);")
+    print("  + пропусков мало (<1-5%) и они случайны (MCAR) -> удалить можно, если данных достаточно;")
+    print("  + случайные дубликаты/явный мусор -> удалить до split;")
+    print("  - пропусков много (5-20%+) или они неслучайны (MAR/MNAR) -> НЕ удалять строки,")
+    print("    а импутировать и добавить индикатор пропуска;")
+    print("  - в test/продакшене строки с null не удаляем: Pipeline должен их обработать.")
+    print(f"\nВ этом датасете dropna() теряет {lost / len(df) * 100:.1f}% строк и меняет баланс классов,")
+    print("поэтому в 02_preprocessing.py пропуски заполняются медианой/модой + missing indicator,")
+    print("а все строки сохраняются.")
+
+    # --- 2.4. Связан ли сам факт пропуска с целевой переменной? ----------
+    print("\nПроверка информативности пропуска (доля churn=1 при пропуске и без):")
+    for col in missing_cols:
+        is_na = df[col].isna()
+        if is_na.any() and (~is_na).any():
+            rate_na = df.loc[is_na, "churn"].mean() * 100
+            rate_ok = df.loc[~is_na, "churn"].mean() * 100
+            print(f"  {col:18s}: пропуск -> {rate_na:5.1f}%, есть значение -> {rate_ok:5.1f}%")
+    print("Если разница заметная, пропуск информативен (MAR/MNAR): сохраняйте индикатор")
+    print("(SimpleImputer(add_indicator=True)) вместо удаления строк.")
+
+    # --- 2.5. Ориентиры по доле пропусков --------------------------------
+    print("\nОриентиры по доле пропусков (эвристика, не догма):")
+    print("  0%        - ничего делать не нужно;")
+    print("  <1-5%     - удалить строки (если MCAR) ИЛИ импутировать; цель -> всегда удалять;")
+    print("  5-20%     - импутация (медиана/мода, KNN/Iterative) + индикатор пропуска;")
+    print("  20-40%    - импутация по группе/модели + индикатор, проверить связь с целью;")
+    print("  >40-60%   - рассмотреть удаление признака, если он не критичен для бизнеса;")
+    print("  >80-90%   - почти всегда удалить колонку или оставить только флаг пропуска;")
+    print("  цель      - строки с пропущенной целью удаляем всегда (не импутируем target).")
 
     const_cols = [c for c in df.columns if df[c].nunique(dropna=False) <= 1]
-    print(f"Константные признаки: {const_cols or 'нет'}")
+    print(f"\nКонстантные признаки: {const_cols or 'нет'}")
     print("customer_id - идентификатор: в модель не идёт, только для анализа/join.")
 
     # =====================================================================
@@ -164,7 +251,16 @@ def main() -> None:
     # =====================================================================
     section("7. EDA регрессионного датасета housing")
     house = load_csv("housing.csv")
-    print(f"Размер: {house.shape}; пропусков по столбцам:")
+    n_house_dup = int(house.duplicated().sum())
+    print(f"Исходный размер: {house.shape}; полных дубликатов: {n_house_dup}")
+    house = house.drop_duplicates().reset_index(drop=True)
+    print(f"После drop_duplicates(): {house.shape}")
+    house_na_rows = int(house.isna().any(axis=1).sum())
+    print(f"Строк с пропусками: {house_na_rows} ({house_na_rows / len(house) * 100:.2f}%)")
+    print("Удалять такие строки не будем: пропусков мало (<5%), но они затрагивают")
+    print("категориальные и числовой признаки; в 04_regression.py они заполняются")
+    print("внутри Pipeline (медиана/мода), чтобы не терять данные и не ловить утечку.")
+    print("\nПропусков по столбцам:")
     print(house.isna().sum()[house.isna().sum() > 0].to_string())
     print("\nКатегориальные признаки:")
     for col in ["district", "renovation"]:

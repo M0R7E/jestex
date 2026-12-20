@@ -15,6 +15,7 @@
   items.csv         - товары для рекомендательной системы
   interactions.csv  - оценки пользователей товаров для рекомендательной системы
   digits.csv        - мини-«компьютерное зрение»: изображения цифр 8x8 (sklearn)
+  telemetry.csv     - групповые данные: телеметрия устройств (3 класса состояния)
 """
 
 from __future__ import annotations
@@ -482,6 +483,79 @@ def make_digits() -> pd.DataFrame:
     return X
 
 
+def make_telemetry(rng: np.random.Generator) -> pd.DataFrame:
+    """Групповые данные: телеметрия устройств, 3 класса технического состояния.
+
+    Каждое устройство (device_id) даёт несколько измерений. Устройства имеют
+    индивидуальное смещение датчиков, поэтому строки одного device_id нельзя
+    разносить в train и test (иначе утечка групповой информации). Есть пропуски,
+    категориальный режим работы и немного экстремальных значений для винзоризации.
+    """
+    n_devices = 36
+    per_device = 25
+    states = np.array(["normal", "warning", "fault"])
+    state_means = {
+        0: np.array([0.18, 0.15, 54.0, 2.05, 4.1]),
+        1: np.array([0.48, 0.40, 67.0, 2.45, 5.3]),
+        2: np.array([0.86, 0.74, 82.0, 2.95, 6.9]),
+    }
+    mode_probs = {
+        0: [0.30, 0.60, 0.10],
+        1: [0.10, 0.50, 0.40],
+        2: [0.05, 0.25, 0.70],
+    }
+    rows = []
+    for d in range(1, n_devices + 1):
+        device_id = f"DEV-{d:02d}"
+        offset = rng.normal(0, 0.35, 5)
+        # У каждого устройства свой профиль состояний, но все классы встречаются
+        probs = rng.dirichlet([3.0, 1.6, 0.9])
+        chosen_states = rng.choice(3, size=per_device, p=probs)
+        # Гарантируем хотя бы по одному наблюдению каждого класса на устройстве:
+        # так демонстрация групповой стратификации стабильнее на маленькой выборке.
+        chosen_states[:3] = [0, 1, 2]
+        rng.shuffle(chosen_states)
+        for state_idx in chosen_states:
+            base = state_means[int(state_idx)] + offset
+            noise = rng.normal(0, [0.12, 0.12, 4.5, 0.16, 0.35])
+            vals = base + noise
+            mode = rng.choice(["idle", "standard", "intensive"], p=mode_probs[int(state_idx)])
+            rows.append(
+                {
+                    "device_id": device_id,
+                    "vibration_x": vals[0],
+                    "vibration_y": vals[1],
+                    "temperature": vals[2],
+                    "pressure": vals[3],
+                    "current": vals[4],
+                    "operating_mode": mode,
+                    "state": states[int(state_idx)],
+                }
+            )
+    df = pd.DataFrame(rows)
+
+    # Пропуски в числовых и категориальных признаках
+    for col, frac in [
+        ("vibration_x", 0.04),
+        ("vibration_y", 0.03),
+        ("temperature", 0.035),
+        ("pressure", 0.03),
+        ("current", 0.04),
+        ("operating_mode", 0.03),
+    ]:
+        idx = rng.choice(len(df), size=int(len(df) * frac), replace=False)
+        df.loc[idx, col] = np.nan
+
+    # Пара экстремальных значений (реальные редкие пики, не ошибки)
+    normal_idx = np.flatnonzero(df["state"].to_numpy() == "normal")
+    out_idx = rng.choice(normal_idx, size=4, replace=False)
+    df.loc[out_idx, "vibration_x"] = rng.uniform(2.5, 4.0, size=4)
+
+    for col in ["vibration_x", "vibration_y", "temperature", "pressure", "current"]:
+        df[col] = df[col].astype(float).round(3)
+    return df.sample(frac=1.0, random_state=RANDOM_STATE + 7).reset_index(drop=True)
+
+
 def main() -> None:
     ensure_dirs()
     rng = np.random.default_rng(RANDOM_STATE)
@@ -498,6 +572,8 @@ def main() -> None:
     items, interactions = make_recommender(rng)
     datasets["items.csv"] = items
     datasets["interactions.csv"] = interactions
+    # Отдельный rng, чтобы добавление датасета не меняло уже сгенерированные файлы
+    datasets["telemetry.csv"] = make_telemetry(np.random.default_rng(2025))
 
     section("Генерация учебных датасетов")
     for name, df in datasets.items():

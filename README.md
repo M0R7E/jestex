@@ -1,10 +1,10 @@
 # Шпаргалка по машинному обучению на Python
 
-Учебный проект-шпаргалка: **14 самостоятельных скриптов** с разбором полного цикла
+Учебный проект-шпаргалка: **17 самостоятельных скриптов** с разбором полного цикла
 работы с данными — от EDA и предобработки до обучения, сравнения моделей,
-интерпретации и сохранения в продакшен. Всё на русском, с примерами, пояснениями
-прямо в коде и синтетическими датасетами, чтобы каждый файл можно было запустить
-без скачивания внешних данных.
+интерпретации, Streamlit-приложения, отчёта и презентации. Всё на русском, с
+примерами, пояснениями прямо в коде и синтетическими датасетами, чтобы каждый файл
+можно было запустить без скачивания внешних данных.
 
 > Данные синтетические (seed=42): цифры в выводе нужны для демонстрации подхода,
 > а не как эталон качества. Все скрипты проверены и запускаются одной командой.
@@ -35,6 +35,9 @@ python 03_classification.py
 python run_all.py
 # быстрее, если data/ уже есть:
 python run_all.py --skip-generate
+
+# 5. Streamlit-приложение (запускается отдельно, в run_all.py не входит)
+streamlit run streamlit_app/app.py
 ```
 
 Требования: Python 3.10+ (проверено на 3.13), `numpy`, `pandas`, `scipy`,
@@ -50,7 +53,7 @@ python run_all.py --skip-generate
 |---|---|---|---|
 | `00_generate_data.py` | Генерация данных | — | 9 синтетических датасетов с пропусками, дублями, дисбалансом, категориями, временным рядом, текстами, взаимодействиями |
 | `common.py` | Утилиты | — | пути, `RANDOM_STATE=42`, сохранение графиков, загрузка CSV |
-| `01_eda.py` | Разведочный анализ | `churn`, `housing` | типы, пропуски, дубликаты, дисбаланс, выбросы по IQR, groupby, корреляции, графики, чек-лист EDA |
+| `01_eda.py` | Разведочный анализ | `churn`, `housing` | типы, удаление дубликатов `drop_duplicates()`, анализ и удаление строк с `null` (`dropna`, `subset`, `thresh`), связь пропуска с целью, дисбаланс, выбросы по IQR, groupby, корреляции, графики, чек-лист EDA |
 | `02_preprocessing.py` | Предобработка | `churn`, `housing` | train/test split, `Pipeline`, `ColumnTransformer`, `SimpleImputer`, `StandardScaler`, `OneHotEncoder`, feature engineering, клиппирование выбросов, защита от утечек |
 | `03_classification.py` | Классификация | `churn`, `wine` | 8 моделей (Dummy, LogReg, KNN, SVC, NB, Tree, RF, HistGB), ROC/PR-AUC, F1, подбор порога по OOF, калибровка, мультикласс |
 | `04_regression.py` | Регрессия | `housing` | 10 моделей (Linear, Ridge, Lasso, ElasticNet, KNN, SVR, Tree, RF, HistGB, Dummy), MAE/RMSE/R2/MAPE, остатки, коэффициенты |
@@ -63,7 +66,11 @@ python run_all.py --skip-generate
 | `11_ensembles_and_tuning.py` | Ансамбли и тюнинг | `churn` | Bagging, Voting (soft), Stacking, `GridSearchCV`, `RandomizedSearchCV`, диагностика переобучения, nested CV |
 | `12_interpretation_and_deployment.py` | Интерпретация и внедрение | `churn` | permutation importance, коэффициенты/odds ratio, PDP, анализ ошибок, `joblib`, чек-лист продакшена |
 | `13_neural_networks.py` | Нейросети | `digits`, `housing` | MLPClassifier vs LogReg/SVC/HistGB, кривая обучения, early stopping, MLPRegressor, когда нужен Deep Learning |
-| `run_all.py` | Запуск всего | — | последовательный прогон всех скриптов с проверкой кода возврата |
+| `14_grouped_data.py` | Групповые данные | `telemetry` | `StratifiedGroupKFold`, групповой split, `GroupMedianImputer`, квантильная винзоризация, `OneHotEncoder(drop="first")`, `GridSearchCV` с `groups=...` |
+| `15_dependencies_and_multiclass.py` | Зависимости и многокласс | `telemetry` | Пирсон/Спирмен/MI между признаками, ANOVA F + MI + RF importance для цели, сводный рейтинг, многоклассовые модели, ROC-AUC OvR и ROC-кривые по классам |
+| `16_export_and_presentation.py` | Отчёт и презентация | `telemetry` | словарь данных, описательные статистики, `schema.json`, `model_metadata.json`, обработанные CSV, `report.md`, графики, `presentation.pptx`, ZIP-архив |
+| `streamlit_app/` | Веб-приложение | `churn` | готовый Streamlit-дашборд: 2 страницы, загрузка CSV, предпросмотр, предсказание, скачивание результата, обработка ошибок |
+| `run_all.py` | Запуск всего | — | последовательный прогон всех скриптов 00–16 с проверкой кода возврата |
 | `extras/` | Опционально | — | PyTorch CNN, HuggingFace-трансформеры, LightGBM/XGBoost/CatBoost; см. `extras/README.md` |
 
 ---
@@ -72,11 +79,16 @@ python run_all.py --skip-generate
 
 | Формулировка задания | Куда смотреть | Основные инструменты |
 |---|---|---|
-| «Проведите исследовательский анализ данных» | `01_eda.py` | `describe`, `isna`, `duplicated`, IQR, `groupby`, корреляции, графики |
+| «Проведите исследовательский анализ данных» | `01_eda.py` | `describe`, `isna`, `duplicated`, `drop_duplicates`, `dropna`, IQR, `groupby`, корреляции, графики |
+| «Много пропусков / строк с null / дубликатов» | `01_eda.py`, `02_preprocessing.py`, `14_grouped_data.py` | анализ доли пропусков, удаление дубликатов и строк с null по правилам, импутация, `add_indicator`, групповая импутация |
 | «Подготовьте данные и обучите модель» | `02_preprocessing.py` | `train_test_split`, `Pipeline`, `ColumnTransformer`, imputer, scaler, OHE |
 | «Бинарная классификация» | `03_classification.py` | LogReg, KNN, SVC, NB, Tree, RF, HistGB; ROC-AUC, F1, порог |
-| «Многоклассовая классификация» | `03_classification.py` (wine), `09_nlp.py`, `13_neural_networks.py` | LogReg, SVC, RF, HistGB, MLP; macro/weighted F1 |
-| «Дисбаланс классов» | `02_preprocessing.py`, `03_classification.py` | `stratify`, `class_weight`, подбор порога, PR-AUC, recall |
+| «Многоклассовая классификация» | `03_classification.py` (wine), `15_dependencies_and_multiclass.py`, `09_nlp.py`, `13_neural_networks.py` | LogReg, SVC, RF, HistGB, MLP; macro/weighted F1, ROC-AUC OvR |
+| «Дисбаланс классов» | `02_preprocessing.py`, `03_classification.py`, `15_dependencies_and_multiclass.py` | `stratify`, `class_weight`, подбор порога, PR-AUC, recall, balanced accuracy |
+| «Повторные измерения / группы объектов» | `14_grouped_data.py` | `StratifiedGroupKFold`, `groups=...`, групповая импутация, защита от group leakage |
+| «Оценить зависимости признаков» | `01_eda.py`, `15_dependencies_and_multiclass.py` | Пирсон, Спирмен, взаимная информация, ANOVA F, MI с классом, RF importance, средний ранг |
+| «Сделать веб-приложение / дашборд» | `streamlit_app/` | Streamlit: загрузка CSV, предпросмотр, предсказание, скачивание CSV, валидация |
+| «Оформить отчёт, презентацию, архив» | `16_export_and_presentation.py` | словарь данных, schema/metadata JSON, report.md, `python-pptx`, ZIP |
 | «Регрессия, предсказать число» | `04_regression.py` | Linear/Ridge/Lasso/ElasticNet, KNN, SVR, RF, HistGB; MAE/RMSE/R2 |
 | «Кластеризация без разметки» | `05_clustering.py` | KMeans, Agglomerative, GMM, DBSCAN; silhouette/CH/DB |
 | «Снизить размерность / отобрать признаки» | `06_dimensionality_reduction.py` | PCA, TruncatedSVD, SelectKBest, SelectFromModel |
@@ -239,6 +251,187 @@ Davies-Bouldin (ниже лучше), BIC/AIC для GMM; при наличии 
 табличные данные малого/среднего размера (там обычно побеждает градиентный бустинг),
 мало данных, нужна интерпретируемость и быстрый запуск.
 
+### Групповые данные и групповой split
+
+Если у одной сущности несколько строк (устройство, пациент, пользователь, сессия),
+случайное разбиение строк даёт **group leakage**: похожие записи одной группы
+оказываются и в train, и в test. Все строки группы должны попадать строго в одну
+выборку/фолд.
+
+| Инструмент | Когда использовать |
+|---|---|
+| `GroupShuffleSplit` | Простой train/test split по группам |
+| `GroupKFold` | K-fold CV по группам без стратификации |
+| `StratifiedGroupKFold` | K-fold CV по группам + сохранение пропорций классов |
+| `LeaveOneGroupOut` | Когда групп мало и нужна проверка «на новом объекте» |
+
+```python
+from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV
+
+splitter = StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=42)
+train_idx, test_idx = next(splitter.split(X, y, groups))   # split ДО препроцессинга
+
+# В GridSearchCV обязательно передаём groups в fit:
+search = GridSearchCV(pipe, param_grid, cv=splitter, scoring="f1_weighted", n_jobs=-1)
+search.fit(X_train, y_train, groups=groups_train)
+```
+
+Дополнительные приёмы для групповых данных (готовый пример — `14_grouped_data.py`):
+
+- **Групповая импутация:** пропуск заполняется медианой/модой своей группы, а если
+  у группы нет данных — глобальной статистикой, выученной на train.
+- **Винзоризация по квантилям** (например, 0.5% и 99.5%): границы считаются на train,
+  хвосты клиппируются, строки не удаляются. Удаление выбросов оправдано только для
+  ошибок, а не для реальных пиков сигнала.
+- **`OneHotEncoder(drop="first")`** убирает базовую категорию и линейную зависимость
+  столбцов; для линейных моделей это важно, для деревьев — не критично.
+- Всё преобразование — в `Pipeline`, `fit` только на train, `transform` на test.
+
+### Анализ зависимостей признаков
+
+| Метод | Что выявляет | Как считать |
+|---|---|---|
+| Корреляция Пирсона | Линейная связь двух чисел | `df.corr(method="pearson")` |
+| Корреляция Спирмена | Монотонная связь, устойчива к выбросам | `df.corr(method="spearman")` |
+| Взаимная информация (регрессия) | Любая, в т.ч. нелинейная связь между признаками | `mutual_info_regression(X[others], y_col, random_state=42)` |
+| ANOVA F-test | Различие средних признака между классами | `f_classif(X, y)` → F и p-value |
+| Взаимная информация с классом | Любая зависимость признака от класса | `mutual_info_classif(X, y, discrete_features=mask, random_state=42)` |
+| RandomForest importance | Многомерная нелинейная важность | `RandomForestClassifier(...).fit(X, y).feature_importances_` |
+| Permutation importance | Падение метрики модели при перемешивании признака | `permutation_importance(model, X_test, y_test, scoring="roc_auc")` |
+
+- Для матрицы взаимной информации между признаками считают MI каждой колонки с
+  остальными и симметризуют `(M + M.T) / 2`, диагональ обнуляют.
+- **Сводный рейтинг:** ранжировать признаки каждым методом и усреднить ранги —
+  устойчивее, чем доверять одному методу.
+- Важность признака — не причинно-следственная связь; коррелирующие признаки делят
+  вклад; `mutual_info_*` требует `random_state` и чувствительна к размеру выборки.
+- Зависимости и важности считайте на train, permutation importance — на test.
+
+Готовый разбор с тепловыми картами и сводным рейтингом: `15_dependencies_and_multiclass.py`.
+
+### Многоклассовые метрики и ROC-AUC OvR
+
+- **OvR (one-vs-rest):** для каждого класса обучается бинарная задача «этот класс
+  против всех остальных», получается матрица вероятностей/решений
+  `(n_samples, n_classes)`.
+- **OvO (one-vs-one):** бинарные модели для каждой пары классов,
+  `k*(k-1)/2` моделей (так устроен `SVC` внутри).
+- **ROC-AUC OvR:** для каждого класса считается бинарный ROC-AUC (класс vs rest),
+  затем усредняется:
+  - `macro` — равноправно по классам;
+  - `weighted` — пропорционально числу объектов класса.
+- **Accuracy** — доля верных ответов; **balanced accuracy** — среднее recall по
+  классам (важна при дисбалансе); **F1 macro** — равноправно по классам;
+  **F1 weighted** — с учётом размера классов.
+
+```python
+from sklearn.metrics import roc_auc_score, roc_curve
+
+per_class_auc = {}
+for idx, cls in enumerate(model.classes_):
+    y_bin = (y_test == cls).astype(int)
+    per_class_auc[cls] = roc_auc_score(y_bin, proba[:, idx])
+    fpr, tpr, _ = roc_curve(y_bin, proba[:, idx])   # своя ROC-кривая для класса
+
+weights = np.array([(y_test == cls).sum() for cls in model.classes_], dtype=float)
+auc_weighted = np.average(list(per_class_auc.values()), weights=weights)
+auc_macro = np.mean(list(per_class_auc.values()))
+```
+
+Для ROC-кривых нужны вероятности (`predict_proba`) или решающие функции
+(`decision_function`); у `SVC` вероятность включается `probability=True`.
+Полный пример с 4 моделями, ROC-кривыми по классам и confusion matrix:
+`15_dependencies_and_multiclass.py`.
+
+### Streamlit-приложение
+
+Готовый дашборд лежит в `streamlit_app/`:
+
+```bash
+pip install -r requirements.txt
+streamlit run streamlit_app/app.py
+```
+
+Что демонстрирует приложение:
+
+- **Страница «О данных и модели»:** ключевые метрики датасета, график, описание
+  пайплайна, ожидаемые колонки, пояснение порога классификации.
+- **Страница «Получить предсказание»:** скачивание примера CSV, загрузка своего
+  CSV, предпросмотр, кнопка «Сформировать предсказание», таблица результата с
+  вероятностью и классом, скачивание `prediction.csv`.
+- **Валидация:** пустой файл, ошибка чтения CSV, отсутствие обязательных колонок
+  показываются понятными сообщениями, приложение не падает.
+- **Кэширование:** `@st.cache_resource` для модели, `@st.cache_data` для данных;
+  результат хранится в `st.session_state`, при загрузке нового файла сбрасывается.
+- **Автономность:** модель — `Pipeline` из `02_preprocessing.py` + `LogisticRegression`;
+  если артефакта нет, приложение само обучит и сохранит его.
+
+Минимальный шаблон Streamlit-предсказания:
+
+```python
+import joblib
+import pandas as pd
+import streamlit as st
+
+st.set_page_config(page_title="ML Dashboard", layout="wide")
+model = joblib.load("artifacts/churn_model.joblib")
+REQUIRED = ["age", "tenure_months", "monthly_charges", "total_charges",
+            "support_calls", "is_active", "contract_type", "payment_method"]
+
+page = st.sidebar.radio("Раздел", ["О модели", "Предсказание"])
+if page == "О модели":
+    st.title("О модели")
+    st.write("Pipeline: препроцессинг + классификатор. Порог 0.5.")
+else:
+    st.title("Предсказание")
+    uploaded = st.file_uploader("Загрузите CSV", type=["csv"])
+    if uploaded is not None:
+        df = pd.read_csv(uploaded)
+        missing = [c for c in REQUIRED if c not in df.columns]
+        if missing:
+            st.error(f"Нет колонок: {missing}")
+        else:
+            st.dataframe(df.head())
+            if st.button("Сформировать предсказание"):
+                result = df.copy()
+                result["proba"] = model.predict_proba(df[REQUIRED])[:, 1]
+                result["prediction"] = (result["proba"] >= 0.5).astype(int)
+                st.dataframe(result)
+                st.download_button(
+                    "Скачать CSV",
+                    result.to_csv(index=False).encode("utf-8-sig"),
+                    "prediction.csv",
+                    "text/csv",
+                )
+```
+
+Полезно для проверки без браузера: `streamlit.testing.v1.AppTest` умеет запускать
+страницу, переключать виджеты, загружать файл и нажимать кнопки. Подробности,
+формат входного CSV и идеи для скриншотов — в `streamlit_app/README.md`.
+
+### Отчёт, презентация и упаковка результатов
+
+`16_export_and_presentation.py` собирает готовый пакет в `artifacts/report_package/`
+и архив `artifacts/report_package.zip`:
+
+- `best_model.joblib` — весь Pipeline (препроцессинг + модель);
+- `processed_train.csv`, `processed_test.csv` — обработанные признаки и target;
+- `data_dictionary.csv` — описание колонок: тип, роль, расшифровка, пропуски;
+- `descriptive_statistics.csv` — описательные статистики и асимметрия;
+- `schema.json`, `model_metadata.json` — схема данных, гиперпараметры, классы,
+  метрики на test, версии библиотек;
+- `report.md` — текстовый отчёт с обоснованием split, препроцессинга, моделей,
+  метрик, выводов и состава архива;
+- `figures/` — графики из `reports/figures/` + сводный график метрик;
+- `presentation.pptx` — 6 слайдов через `python-pptx`: титул, данные и split,
+  зависимости, модель и метрики, Streamlit-приложение, выводы.
+
+Структура отчёта: цель и метрика → данные и качество → split и обоснование →
+предобработка без утечек → зависимости → модели и тюнинг → метрики на test и
+разбор ошибок → приложение/внедрение → выводы и ограничения → список файлов.
+Структура презентации: 4–6 слайдов, обязательно со скриншотами реально
+запущенного приложения (главная страница, загрузка файла, результат, CSV).
+
 ### Редкие и соседние типы заданий (кратко)
 
 - **Мультилейбл-классификация** (у объекта несколько меток одновременно):
@@ -300,6 +493,159 @@ Davies-Bouldin (ниже лучше), BIC/AIC для GMM; при наличии 
   учитывает позицию в списке.
 - **Временные ряды:** MAE, RMSE, MAPE, sMAPE, MASE (ошибка относительно naive).
   Всегда сравнивайте с naive/seasonal naive baseline.
+
+---
+
+## Пропуски, дубликаты и строки с `null`
+
+В `01_eda.py` это не только теория, а реальные действия над `churn.csv`:
+находятся и удаляются полные дубликаты (`drop_duplicates()`), строятся таблица и
+график пропусков по колонкам, на копиях показываются последствия `dropna()`,
+`dropna(subset=[...])` и `dropna(thresh=...)`, проверяется связь факта пропуска с
+целью. В `02_preprocessing.py` пропуски в признаках не удаляются, а заполняются
+внутри `Pipeline` (`SimpleImputer(strategy="median", add_indicator=True)` и
+`most_frequent` для категорий), строки с пропущенной целью удаляются всегда.
+
+### 1. Дубликаты
+
+```python
+print(df.duplicated().sum())                       # полные дубликаты
+df[df.duplicated(keep=False)].head()               # посмотреть примеры
+df = df.drop_duplicates().reset_index(drop=True)   # удалить ДО train/test split!
+
+# Частичные дубликаты по бизнес-ключу:
+df.duplicated(subset=["customer_id"], keep=False).sum()
+```
+
+- **Полные дубликаты** (`drop_duplicates()`) удаляем до split: иначе одна и та же
+  строка попадёт в train и test, метрики станут завышенными.
+- **Дубликаты по ключу** (`subset=[...]`) не всегда ошибка: один клиент может
+  иметь несколько покупок/сессий/записей за разные даты. Это разные наблюдения —
+  их не удаляют, а делают групповой или временной split (см. `14_grouped_data.py`).
+- После очистки полезно распечатать `df.shape` до/после и проверить
+  `df.duplicated().sum() == 0`.
+
+### 2. Строки с `null` (`dropna`): когда удалять можно, а когда нельзя
+
+```python
+df.dropna()                              # удалить строки с любым пропуском
+df.dropna(subset=["total_charges"])      # удалить строки, где пусто в конкретной колонке
+df.dropna(thresh=len(df.columns) - 1)    # оставить строки, где не больше 1 пропуска
+df.dropna(subset=["churn"])              # цель пропущена -> удаляем ВСЕГДА
+```
+
+Перед удалением строк обязательно посчитайте цену:
+
+```python
+lost = df.isna().any(axis=1).mean() * 100
+print(f"dropna() удалит {lost:.2f}% строк")
+print(df["churn"].mean(), df.dropna()["churn"].mean())  # не изменился ли баланс классов?
+```
+
+**Удалять строки можно, если:**
+
+- пропущена **целевая переменная** — такую строку нельзя использовать в обучении
+  (если только цель не восстанавливается из надёжного источника);
+- пропусков мало (ориентир **<1–5%**), они **случайны (MCAR)** и потеря строк не
+  меняет распределение классов/цели;
+- это явный мусор/битая запись, а не содержательное наблюдение;
+- удаление делается **до split** и только по правилу, не зависящему от test.
+
+**Удалять строки нельзя/опасно, если:**
+
+- пропусков **5–20% и больше** или они неслучайны (MAR/MNAR);
+- пропуск связан с целевой переменной (например, доля оттока при пропуске сильно
+  отличается) — тогда сам факт пропуска информативен, нужен индикатор;
+- в выборке мало данных или мало объектов редкого класса;
+- это **test/продакшен**: там строки с `null` не удаляют, их должен обработать
+  `Pipeline` (иначе потеряете клиентов/записи при предсказании).
+
+В `churn.csv` после удаления 10 дубликатов остаётся 1502 строки; `dropna()` теряет
+85 строк (**5.66%**) и меняет долю оттока с 17.78% на 17.01% — поэтому в
+`02_preprocessing.py` строки сохраняются, а пропуски импутируются.
+
+### 3. Сколько пропусков и что с ними делать
+
+| Доля пропусков в колонке | Обычная стратегия | На что обратить внимание |
+|---|---|---|
+| **0%** | Ничего не делать | Проверить пропуски в цели и дубликаты |
+| **<1–5%** | Удалить строки, если MCAR и данных достаточно; либо импутировать | Сравнить распределение цели/классов до и после |
+| **5–20%** | Импутация + **индикатор пропуска** (`add_indicator=True`) | Проверить, не связан ли пропуск с целью; для коррелирующих чисел — `KNNImputer`/`IterativeImputer` |
+| **20–40%** | Импутация по группе/модели + индикатор; проверить связь с целью | Считать долю пропусков по классам; возможно, пропуск — отдельный сигнал |
+| **>40–60%** | Рассмотреть удаление колонки, если она не критична для бизнеса | Сначала проверить важность/связь с целью; можно оставить только бинарный флаг «пропуск» |
+| **>80–90%** | Почти всегда удалить колонку или оставить только флаг пропуска | Импутация почти константой бесполезна и может вредить |
+| **Пропущена цель** | Удалить строку (или восстановить цель из источника) | Цель не импутируем для supervised-обучения |
+
+Пороги — **эвристика, а не догма**. Решают: механизм пропусков, доля, тип признака,
+размер выборки, бизнес-смысл и результат CV с импутацией/без неё.
+
+### 4. Механизм пропусков и тип признака
+
+| Механизм | Смысл | Что делать |
+|---|---|---|
+| **MCAR** (missing completely at random) | Пропуск не связан ни с признаками, ни с целью | При малой доле можно удалить строки; иначе импутация |
+| **MAR** (missing at random) | Пропуск объясняется другими наблюдаемыми признаками | Импутация по группе/соседям/модели; индикатор |
+| **MNAR** (missing not at random) | Пропуск связан с самим скрытым значением | Не удалять бездумно; индикатор, отдельная категория «Unknown», анализ предметной области |
+
+Пример проверки информативности пропуска:
+
+```python
+df.groupby(df["total_charges"].isna())["churn"].agg(["count", "mean"])
+# если доли оттока сильно различаются -> пропуск информативен, сохраняем индикатор
+```
+
+| Тип данных | Способы обработки |
+|---|---|
+| Числовые, распределение симметрично, мало пропусков | `SimpleImputer(strategy="mean")` |
+| Числовые, скошены/есть выбросы | `SimpleImputer(strategy="median")` |
+| Числовые, 5–30% пропусков, признаки коррелируют | `KNNImputer(n_neighbors=5)`, `IterativeImputer` |
+| Числовые внутри повторяющихся групп | Медиана своей группы → откат на глобальную медиану train (`14_grouped_data.py`) |
+| Категориальные, мало пропусков | `SimpleImputer(strategy="most_frequent")` |
+| Категориальные, пропуск информативен | `SimpleImputer(strategy="constant", fill_value="Unknown")` + OHE |
+| Категориальные в группах | Мода своей группы → глобальная мода train |
+| Временные ряды | `ffill`/`bfill` с ограничением, интерполяция, сезонная медиана; без утечки будущего |
+| Деревья/HistGradientBoosting | Умеют работать с `NaN` нативно, но импутация нужна для линейных моделей, KNN, SVM, MLP и для единого Pipeline |
+| Пропуск информативен (MAR/MNAR) | Добавить индикатор: `SimpleImputer(..., add_indicator=True)` или отдельную колонку `*_is_missing` |
+
+### 5. Код: импутация внутри Pipeline
+
+```python
+from sklearn.impute import SimpleImputer, KNNImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+
+num_pipe = Pipeline([
+    ("imputer", SimpleImputer(strategy="median", add_indicator=True)),
+    # альтернатива при коррелирующих признаках:
+    # ("imputer", KNNImputer(n_neighbors=5, add_indicator=True)),
+    ("scaler", StandardScaler()),
+])
+cat_pipe = Pipeline([
+    ("imputer", SimpleImputer(strategy="most_frequent")),
+    # если пропуск информативен:
+    # ("imputer", SimpleImputer(strategy="constant", fill_value="Unknown")),
+    ("onehot", OneHotEncoder(handle_unknown="ignore")),
+])
+```
+
+- Все медианы/моды/соседи/границы считаются **только на train** (`fit`), затем
+  применяются к test и новым данным (`transform`).
+- `add_indicator=True` добавляет бинарные колонки `missingindicator_*` — это спасает,
+  когда пропуск неслучаен.
+- В `02_preprocessing.py` уже настроены `SimpleImputer(median, add_indicator=True)`
+  для чисел и `most_frequent` для категорий; в `14_grouped_data.py` —
+  `GroupMedianImputer` и `QuantileWinsorizer`.
+
+### 6. Что проверить в EDA по пропускам
+
+1. Количество и долю пропусков по каждой колонке, число строк хотя бы с одним
+   пропуском, полностью пустые строки/колонки.
+2. Дубликаты полные и по бизнес-ключу; удалить полные до split.
+3. Долю пропусков по классам/цели (информативен ли пропуск).
+4. Распределение «сколько пропусков в строке» и паттерны пропусков
+   (`df.isna().value_counts()`; для визуализации — библиотека `missingno`).
+5. Корреляцию индикаторов пропуска с целью и с другими признаками.
+6. Сравнение качества на CV: импутация vs удаление строк vs `add_indicator`.
 
 ---
 
@@ -430,8 +776,10 @@ loaded.predict_proba(new_raw_dataframe)       # на вход — сырые к�
 | `transactions.csv` | 2870 | Поиск аномалий | ~2.4% мошенничества, скрытая разметка `is_fraud` для проверки |
 | `items.csv` + `interactions.csv` | 60 + 3622 | Рекомендации | 240 пользователей, 5 категорий, разреженные оценки 1–5 |
 | `digits.csv` | 1797 | Мультикласс / CV / DL | 64 пикселя 8×8, 10 классов (из sklearn `load_digits`) |
+| `telemetry.csv` | 900 | Группы / многокласс / зависимости | 36 устройств по 25 строк, 3 класса `state`, пропуски, категориальный режим, экстремальные пики |
 
-Все датасеты генерируются `00_generate_data.py` с `RANDOM_STATE=42`.
+Все датасеты генерируются `00_generate_data.py` с `RANDOM_STATE=42`
+(`telemetry.csv` использует отдельный seed, чтобы не менять остальные файлы).
 
 ---
 
@@ -448,7 +796,8 @@ loaded.predict_proba(new_raw_dataframe)       # на вход — сырые к�
 - `extras/README.md` — что ещё посмотреть (SHAP, Optuna, statsmodels, pymorphy3,
   imbalanced-learn) и краткие заметки по редким типам задач.
 
-Основные скрипты `00–13` от этих библиотек не зависят.
+Основные скрипты `00–16` и `streamlit_app/` используют только зависимости из
+`requirements.txt` (включая `streamlit` и `python-pptx`); `extras/` — опционально.
 
 ---
 
@@ -456,11 +805,18 @@ loaded.predict_proba(new_raw_dataframe)       # на вход — сырые к�
 
 - [ ] Понятна задача, целевая переменная и метрика (обоснована).
 - [ ] EDA: размер, типы, пропуски, дубликаты, выбросы, дисбаланс, графики.
+- [ ] Полные дубликаты удалены до split; строки с null удалены только по обоснованным правилам (цель, малая доля MCAR).
+- [ ] Доля пропусков оценена по колонкам/классам; выбрана стратегия (удалить/импутировать/индикатор/удалить колонку).
 - [ ] Split сделан до препроцессинга; test не использовался для выбора.
+- [ ] При повторных измерениях — групповой split (без пересечения групп) и `groups=...` в CV.
 - [ ] Есть Pipeline; неизвестные категории и пропуски обрабатываются.
+- [ ] Для зависимостей использовано несколько методов (Пирсон/Спирмен/MI, ANOVA/MI/RF).
 - [ ] Есть baseline (Dummy/naive/popularity) и сравнение с ним.
 - [ ] Несколько моделей сравнены по CV с разумными метриками и разбросом.
 - [ ] Гиперпараметры/порог подобраны честно (CV/OOF, не test).
-- [ ] Финальные метрики на test посчитаны один раз, есть confusion matrix/графики.
+- [ ] Финальные метрики на test посчитаны один раз, есть confusion matrix/ROC/графики.
+- [ ] Для многокласса — ROC-AUC OvR по классам и macro/weighted-усреднения.
 - [ ] Проверены остатки/ошибки/интерпретация; нет утечек.
 - [ ] Код воспроизводим (`random_state`), модель сохранена, выводы оформлены.
+- [ ] Приложение (Streamlit) проверено на примере и на ошибочном файле.
+- [ ] Собраны отчёт, презентация со скриншотами, словарь данных и ZIP-архив.
